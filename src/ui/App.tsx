@@ -51,10 +51,10 @@ export const App = () => {
   }, []);
 
   useEffect(() => {
-    if (history.length > 0) {
+    if (history.length > 0 && !isProcessing) {
       saveSession(history);
     }
-  }, [history]);
+  }, [history, isProcessing]);
 
   const saveModelToEnv = (model: string) => {
     try {
