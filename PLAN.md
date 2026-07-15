@@ -1,0 +1,82 @@
+# 📋 KIM CLI Development Plan
+
+เอกสารฉบับนี้ใช้สำหรับติดตามแผนงานและสถานะการพัฒนาของ KIM CLI (อ้างอิงจาก Roadmap ใน `SRS.md`)
+
+---
+
+## 🚀 Phase 1: Core Foundation (Current)
+*เป้าหมาย: วางโครงสร้างพื้นฐานของ CLI และระบบ UI ภาษาไทย*
+
+- [x] สร้างโครงโปรเจกต์ (TypeScript, Node.js, Ink)
+- [x] ระบบ Interactive Terminal (UI แบบ TUI)
+- [x] รองรับการพิมพ์ภาษาไทยและการแสดงผล (Thai-first UX)
+- [x] ระบบตั้งค่าเริ่มต้น (Setup, API Key, Permission)
+- [x] ระบบ Slash Command พื้นฐาน (`/help`, `/exit`, `/clear`)
+- [x] การ Publish ขึ้น NPM (`@kimookpong/kimcli`)
+
+---
+
+## 🛠️ Phase 2: Dev Utility
+*เป้าหมาย: เพิ่มเครื่องมือสำหรับช่วยเหลือนักพัฒนาในการทำงานทั่วไป*
+
+- [x] **Git Helper**
+  - [x] คำสั่ง `/git status`, `/git log`
+  - [x] ให้ AI ช่วยเขียน Commit Message ภาษาไทย
+- [x] **Scaffold Project**
+  - [x] คำสั่ง `/new` เพื่อสร้างโปรเจกต์พื้นฐาน (React, Express, Laravel ฯลฯ)
+- [x] **Task Runner**
+  - [x] คำสั่ง `/run` เพื่อเรียกใช้ Script ใน `package.json` หรือคำสั่งในระบบ
+- [x] **System Tools**
+  - [x] คำสั่ง `/doctor` ตรวจสอบความพร้อมของระบบ
+  - [x] คำสั่ง `/update` เพื่อตรวจสอบเวอร์ชันใหม่
+
+---
+
+## 🧠 Phase 3: AI Chat & Workspace Context
+*เป้าหมาย: ให้ AI เริ่มทำงานกับไฟล์และทำความเข้าใจโปรเจกต์ได้*
+
+- [x] เชื่อมต่อ LLM Providers (OpenAI, Google Gemini, OpenRouter)
+- [x] คำสั่ง `/model` เพื่อสลับเปลี่ยน AI Model
+- [x] AI Chat Mode (พิมพ์โต้ตอบแบบปกติ)
+- [ ] **Workspace Context**
+  - [ ] ให้ AI อ่านโครงสร้าง Directory
+  - [ ] ให้ AI วิเคราะห์ Git Branch ปัจจุบัน
+  - [ ] คำสั่งอ่านไฟล์เบื้องต้น (`/read`, `/search`)
+
+---
+
+## 🤖 Phase 4: AI Coding Agent
+*เป้าหมาย: เปลี่ยน AI ให้เป็น Agent ที่สามารถแก้ไขโค้ดได้เอง*
+
+- [ ] **Agent Workflow** (Plan -> Read -> Edit -> Run -> Observe)
+- [ ] ระบบแก้ไขไฟล์ (`/write`, `/edit`, `/undo`, `/diff`)
+- [ ] ระบบ Permission Control (แจ้งเตือนก่อนบันทึกทับหรือรันคำสั่งลบ)
+- [ ] ระบบจัดการ Session (บันทึกประวัติ `/history`, `/session`)
+- [ ] Agent Approval Modes (Read Only, Ask Before Edit, Auto Edit, Full Agent)
+
+---
+
+## 🔌 Phase 5: Plugin & Memory
+*เป้าหมาย: ระบบส่วนขยายและการจดจำรูปแบบการทำงานของโปรเจกต์*
+
+- [ ] **Project Memory**
+  - [ ] จดจำ Coding Style, Framework
+  - [ ] สร้างและอ่านไฟล์ `.kim/project.yaml`
+- [ ] **Plugin System**
+  - [ ] รองรับการเพิ่ม Slash Command หรือ AI Skills แบบ Custom ผ่าน Plugin
+  - [ ] Plugin Marketplace
+- [ ] AI Skills (Explain Code, Refactor, Generate Test, Review PR)
+
+---
+
+## 🏢 Phase 6: Enterprise Edition
+*เป้าหมาย: ฟีเจอร์ระดับองค์กร*
+
+- [ ] SSO & Policy Management
+- [ ] Audit Logs (บันทึกการทำงานของ AI ทั้งหมด)
+- [ ] Team Workspace (แชร์ Prompts และ Plugins ในทีม)
+- [ ] Remote Agent Execution
+
+---
+
+*📝 แก้ไขล่าสุด: July 2026*

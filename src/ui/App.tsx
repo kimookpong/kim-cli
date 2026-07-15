@@ -1,0 +1,382 @@
+import React, { useState, useEffect } from 'react';
+import { Box, Text, useInput } from 'ink';
+import TextInput from 'ink-text-input';
+import SelectInput from 'ink-select-input';
+import Gradient from 'ink-gradient';
+import BigText from 'ink-big-text';
+import fs from 'fs';
+import path from 'path';
+import { executeCommand } from '../utils/exec.js';
+import { askAI, generateAICommitMessage } from '../utils/ai.js';
+import { getNpmScripts, getDoctorInfo, getGitDiffStaged } from '../utils/devUtils.js';
+import { ModelMessage } from 'ai';
+import { Banner } from './Banner.js';
+
+type Message = {
+  type: 'user' | 'system' | 'ai';
+  content: string;
+};
+
+export const App = () => {
+  const [query, setQuery] = useState('');
+  const [currentModel, setCurrentModel] = useState(process.env.KIMCLI_MODEL || '9router:default');
+  const [history, setHistory] = useState<Message[]>([]);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isSelectingModel, setIsSelectingModel] = useState(false);
+  const [modelOptions, setModelOptions] = useState<{label: string, value: string}[]>([]);
+  const [fileSuggestions, setFileSuggestions] = useState<string[]>([]);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+
+  const [isSelectingScript, setIsSelectingScript] = useState(false);
+  const [scriptOptions, setScriptOptions] = useState<{label: string, value: string}[]>([]);
+  
+  const [isSelectingTemplate, setIsSelectingTemplate] = useState(false);
+  const [templateOptions, setTemplateOptions] = useState<{label: string, value: string}[]>([]);
+  
+  const [isConfirmingCommit, setIsConfirmingCommit] = useState(false);
+  const [proposedCommitMsg, setProposedCommitMsg] = useState('');
+
+  const saveModelToEnv = (model: string) => {
+    try {
+      const envPath = path.resolve(process.cwd(), '.env');
+      let envContent = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
+      if (envContent.includes('KIMCLI_MODEL=')) {
+        envContent = envContent.replace(/KIMCLI_MODEL=.*/g, `KIMCLI_MODEL=${model}`);
+      } else {
+        envContent += (envContent.endsWith('\n') || envContent === '' ? '' : '\n') + `KIMCLI_MODEL=${model}\n`;
+      }
+      fs.writeFileSync(envPath, envContent, 'utf8');
+      process.env.KIMCLI_MODEL = model;
+    } catch (e) {
+      // Ignore write errors silently
+    }
+  };
+
+  // Handle autocomplete logic
+  useEffect(() => {
+    const words = query.split(' ');
+    const lastWord = words[words.length - 1];
+    
+    if (lastWord.startsWith('@')) {
+      const searchPath = lastWord.slice(1);
+      const dir = searchPath.includes('/') ? path.dirname(searchPath) : '';
+      const prefix = path.basename(searchPath);
+      
+      try {
+        const fullDir = path.resolve(process.cwd(), dir);
+        if (fs.existsSync(fullDir)) {
+          const files = fs.readdirSync(fullDir);
+          const matches = files.filter(f => f.toLowerCase().startsWith(prefix.toLowerCase()));
+          // Add trailing slash for directories
+          const formattedMatches = matches.map(m => {
+            const isDirectory = fs.statSync(path.join(fullDir, m)).isDirectory();
+            return path.join(dir, m) + (isDirectory ? '/' : '');
+          });
+          setFileSuggestions(formattedMatches);
+          setSelectedIndex(0);
+        } else {
+          setFileSuggestions([]);
+        }
+      } catch {
+        setFileSuggestions([]);
+      }
+    } else {
+      setFileSuggestions([]);
+    }
+  }, [query]);
+
+  const handleSubmit = async (value: string) => {
+    if (fileSuggestions.length > 0) return; // Prevent submission when using Enter to autocomplete
+    if (!value.trim() || isProcessing) return;
+
+    const newQuery = value.trim();
+    setQuery('');
+    setIsProcessing(true);
+
+    // Add user message to history
+    setHistory((prev) => [...prev, { type: 'user', content: newQuery }]);
+
+    // Handle commands
+    if (newQuery.startsWith('/')) {
+      const [cmd, ...args] = newQuery.split(' ');
+      const argsString = args.join(' ');
+      
+      if (cmd === '/clear') {
+        setHistory([]);
+      } else if (cmd === '/exit') {
+        console.clear();
+        process.exit(0);
+      } else if (cmd === '/help') {
+        setHistory((prev) => [
+          ...prev,
+          { type: 'system', content: 'คำสั่งทั้งหมด:\n  /help    แสดงความช่วยเหลือ\n  /clear   ล้างหน้าจอ\n  /exit    ออกจากโปรแกรม\n  /git     รันคำสั่ง Git (พิมพ์ /git commit เพื่อใช้ AI ช่วย)\n  /run     รัน npm scripts\n  /new     สร้างโปรเจกต์ใหม่\n  /model   เปลี่ยนโมเดล\n  /doctor  ตรวจสอบระบบ\n  /update  ตรวจสอบอัปเดต' }
+        ]);
+      } else if (cmd === '/doctor') {
+        setIsProcessing(true);
+        const info = await getDoctorInfo();
+        setHistory((prev) => [...prev, { type: 'system', content: info }]);
+      } else if (cmd === '/update') {
+        setIsProcessing(true);
+        const currentVersion = '1.0.2';
+        setHistory((prev) => [...prev, { type: 'system', content: `ตรวจสอบอัปเดต... (เวอร์ชันปัจจุบัน: ${currentVersion})` }]);
+        const latest = await executeCommand('npm view @kimookpong/kimcli version');
+        if (latest.trim() === currentVersion) {
+          setHistory((prev) => [...prev, { type: 'system', content: `คุณกำลังใช้เวอร์ชันล่าสุด (${currentVersion}) แล้ว` }]);
+        } else if (!latest.startsWith('[Error]')) {
+          setHistory((prev) => [...prev, { type: 'system', content: `มีเวอร์ชันใหม่ (${latest.trim()}) กรุณารัน \`npm install -g @kimookpong/kimcli\` เพื่ออัปเดต` }]);
+        }
+      } else if (cmd === '/model') {
+        if (!argsString) {
+          // Fetch models from 9router and show menu
+          setIsProcessing(true);
+          try {
+            const response = await fetch('http://localhost:20128/v1/models');
+            if (response.ok) {
+              const data = await response.json();
+              const options = data.data.map((m: any) => ({
+                label: `[9router] ${m.id}`,
+                value: `9router:${m.id}`
+              }));
+              options.push({ label: '[google] gemini-2.5-flash', value: 'google:gemini-2.5-flash' });
+              
+              setModelOptions(options);
+              setIsSelectingModel(true);
+            } else {
+              setHistory((prev) => [...prev, { type: 'system', content: `[Error] ไม่สามารถเชื่อมต่อกับ 9router ได้ (Status: ${response.status})` }]);
+            }
+          } catch (err: any) {
+            setHistory((prev) => [...prev, { type: 'system', content: `[Error] ไม่สามารถเชื่อมต่อกับ 9router ได้: ${err.message}` }]);
+          } finally {
+            setIsProcessing(false);
+          }
+        } else {
+          setCurrentModel(argsString);
+          saveModelToEnv(argsString);
+          setHistory((prev) => [...prev, { type: 'system', content: `เปลี่ยนโมเดลเป็น: ${argsString}` }]);
+        }
+      } else if (cmd === '/git') {
+        if (argsString === 'commit') {
+          setIsProcessing(true);
+          const diff = await getGitDiffStaged();
+          if (!diff) {
+            setHistory((prev) => [...prev, { type: 'system', content: 'ไม่พบไฟล์ที่ Staged ไว้ หรือไม่ได้อยู่ใน Git Repository (รัน `git add` ก่อน)' }]);
+          } else {
+            try {
+              setHistory((prev) => [...prev, { type: 'system', content: 'กำลังให้ AI สร้าง Commit Message...' }]);
+              const msg = await generateAICommitMessage(diff, currentModel);
+              setProposedCommitMsg(msg);
+              setIsConfirmingCommit(true);
+            } catch (err: any) {
+              setHistory((prev) => [...prev, { type: 'system', content: err.message }]);
+            }
+          }
+        } else {
+          setHistory((prev) => [...prev, { type: 'system', content: `กำลังรันคำสั่ง git ${argsString}...` }]);
+          const output = await executeCommand(`git ${argsString}`);
+          setHistory((prev) => [...prev, { type: 'system', content: output || 'สำเร็จ (ไม่มีข้อความตอบกลับ)' }]);
+        }
+      } else if (cmd === '/run') {
+        if (!argsString) {
+          const scripts = getNpmScripts();
+          const keys = Object.keys(scripts);
+          if (keys.length === 0) {
+            setHistory((prev) => [...prev, { type: 'system', content: 'ไม่พบ Scripts ใน package.json' }]);
+          } else {
+            setScriptOptions(keys.map(k => ({ label: `${k} (${scripts[k]})`, value: k })));
+            setIsSelectingScript(true);
+          }
+        } else {
+          setHistory((prev) => [...prev, { type: 'system', content: `กำลังรันคำสั่ง npm run ${argsString}... (สำหรับงานที่ใช้เวลานาน กรุณารันในเทอร์มินัลปกติ)` }]);
+          const output = await executeCommand(`npm run ${argsString}`);
+          setHistory((prev) => [...prev, { type: 'system', content: output || 'รันเสร็จสิ้น' }]);
+        }
+      } else if (cmd === '/new') {
+        if (!argsString) {
+          setTemplateOptions([
+            { label: 'React (Vite)', value: 'react' },
+            { label: 'Vue (Vite)', value: 'vue' },
+            { label: 'Vanilla TS (Vite)', value: 'vanilla-ts' },
+            { label: 'Express (Basic)', value: 'express' }
+          ]);
+          setIsSelectingTemplate(true);
+        } else {
+          setHistory((prev) => [...prev, { type: 'system', content: `คำสั่งสร้าง ${argsString} ยังไม่รองรับในขณะนี้ (พิมพ์ /new โดดๆ เพื่อเลือกจากเมนู)` }]);
+        }
+      } else {
+        setHistory((prev) => [
+          ...prev,
+          { type: 'system', content: `ไม่รู้จักคำสั่ง: ${cmd}\nพิมพ์ /help เพื่อดูคำสั่งทั้งหมด` }
+        ]);
+      }
+      setIsProcessing(false);
+    } else {
+      // AI Chat Integration
+      let aiResponse = '';
+      setHistory((prev) => [...prev, { type: 'ai', content: '' }]);
+      
+      const coreMessages: ModelMessage[] = history
+        .filter(m => m.type !== 'system')
+        .map(m => ({
+          role: m.type === 'user' ? 'user' : 'assistant',
+          content: m.content
+        }));
+      coreMessages.push({ role: 'user', content: newQuery });
+
+      await askAI(coreMessages, currentModel, (chunk) => {
+        aiResponse += chunk;
+        setHistory((prev) => {
+          const newHistory = [...prev];
+          newHistory[newHistory.length - 1] = { type: 'ai', content: aiResponse };
+          return newHistory;
+        });
+      });
+      setIsProcessing(false);
+    }
+  };
+
+  const handleModelSelect = (item: { label: string, value: string }) => {
+    setCurrentModel(item.value);
+    saveModelToEnv(item.value);
+    setIsSelectingModel(false);
+    setIsProcessing(false);
+    setHistory((prev) => [...prev, { type: 'system', content: `เปลี่ยนโมเดลเป็น: ${item.value}` }]);
+  };
+
+  const handleScriptSelect = async (item: { label: string, value: string }) => {
+    setIsSelectingScript(false);
+    setIsProcessing(true);
+    setHistory((prev) => [...prev, { type: 'system', content: `กำลังรันคำสั่ง npm run ${item.value}...` }]);
+    const output = await executeCommand(`npm run ${item.value}`);
+    setHistory((prev) => [...prev, { type: 'system', content: output || 'รันเสร็จสิ้น' }]);
+    setIsProcessing(false);
+  };
+
+  const handleTemplateSelect = async (item: { label: string, value: string }) => {
+    setIsSelectingTemplate(false);
+    setIsProcessing(true);
+    setHistory((prev) => [...prev, { type: 'system', content: `กำลังสร้างโปรเจกต์ ${item.label}...` }]);
+    let cmd = '';
+    if (item.value === 'react') cmd = 'npm create vite@latest . -- --template react --yes';
+    else if (item.value === 'vue') cmd = 'npm create vite@latest . -- --template vue --yes';
+    else if (item.value === 'vanilla-ts') cmd = 'npm create vite@latest . -- --template vanilla-ts --yes';
+    else if (item.value === 'express') cmd = 'npx express-generator . --force';
+
+    if (cmd) {
+      const output = await executeCommand(cmd);
+      setHistory((prev) => [...prev, { type: 'system', content: output || 'สร้างโปรเจกต์เสร็จสิ้น' }]);
+    }
+    setIsProcessing(false);
+  };
+
+  const handleCommitConfirm = async (item: { label: string, value: string }) => {
+    setIsConfirmingCommit(false);
+    if (item.value === 'yes') {
+      setIsProcessing(true);
+      setHistory((prev) => [...prev, { type: 'system', content: `กำลัง Commit: ${proposedCommitMsg}` }]);
+      const output = await executeCommand(`git commit -m "${proposedCommitMsg.replace(/"/g, '\\"')}"`);
+      setHistory((prev) => [...prev, { type: 'system', content: output || 'Commit สำเร็จ' }]);
+      setIsProcessing(false);
+    } else {
+      setHistory((prev) => [...prev, { type: 'system', content: 'ยกเลิกการ Commit แล้ว' }]);
+    }
+  };
+
+  // Exit on Ctrl+C and Handle Autocomplete keys
+  useInput((input, key) => {
+    if (key.ctrl && input === 'c') {
+      console.clear();
+      process.exit(0);
+    }
+    
+    if (fileSuggestions.length > 0) {
+      if (key.upArrow) {
+        setSelectedIndex(prev => (prev > 0 ? prev - 1 : fileSuggestions.length - 1));
+      } else if (key.downArrow) {
+        setSelectedIndex(prev => (prev < fileSuggestions.length - 1 ? prev + 1 : 0));
+      } else if (key.tab || key.rightArrow || key.return) {
+        // Autocomplete!
+        const words = query.split(' ');
+        words[words.length - 1] = '@' + fileSuggestions[selectedIndex];
+        setQuery(words.join(' ') + ' ');
+        setFileSuggestions([]);
+      }
+    }
+  });
+
+  return (
+    <Box flexDirection="column" minHeight={20} flexGrow={1}>
+      {/* Banner */}
+      <Banner showTips />
+
+      {/* History */}
+      <Box flexDirection="column" flexGrow={1} overflowY="hidden">
+        {history.map((msg, index) => (
+          <Box key={index} marginBottom={msg.type === 'system' ? 1 : 0}>
+            {msg.type === 'user' && <Text color="gray">{'> '} </Text>}
+            {msg.type === 'ai' && <Text color="#DAA520">✦ </Text>}
+            {msg.type === 'system' && <Text color="gray">⋮ </Text>}
+            <Text color={msg.type === 'system' ? 'gray' : 'white'}>{msg.content}</Text>
+          </Box>
+        ))}
+        <Box flexGrow={1} />
+      </Box>
+
+      {/* Input Box */}
+      <Box flexDirection="column" marginTop={1}>
+        <Box>
+          <Text color="gray">
+            {isSelectingModel ? 'เลือกโมเดล:' :
+             isSelectingScript ? 'เลือก Script:' :
+             isSelectingTemplate ? 'เลือก Template:' :
+             isConfirmingCommit ? 'ใช้ Commit Message นี้หรือไม่?:' : '> '} 
+          </Text>
+          <Box flexGrow={1} marginLeft={1}>
+            {isSelectingModel ? (
+              <SelectInput items={modelOptions} onSelect={handleModelSelect} limit={5} />
+            ) : isSelectingScript ? (
+              <SelectInput items={scriptOptions} onSelect={handleScriptSelect} limit={5} />
+            ) : isSelectingTemplate ? (
+              <SelectInput items={templateOptions} onSelect={handleTemplateSelect} limit={5} />
+            ) : isConfirmingCommit ? (
+              <Box flexDirection="column">
+                <Text color="cyan">{proposedCommitMsg}</Text>
+                <SelectInput 
+                  items={[{label: 'ยืนยัน Commit', value: 'yes'}, {label: 'ยกเลิก', value: 'no'}]} 
+                  onSelect={handleCommitConfirm} 
+                />
+              </Box>
+            ) : isProcessing ? (
+              <Text color="gray">กำลังประมวลผล...</Text>
+            ) : (
+              <TextInput
+                value={query}
+                onChange={setQuery}
+                onSubmit={handleSubmit}
+                placeholder=""
+              />
+            )}
+          </Box>
+        </Box>
+        
+        {/* Autocomplete Suggestions */}
+        {fileSuggestions.length > 0 && (
+          <Box flexDirection="column" marginLeft={2} marginTop={1}>
+            {fileSuggestions.slice(0, 5).map((file, idx) => (
+              <Text key={idx} color={idx === selectedIndex ? 'black' : 'gray'} backgroundColor={idx === selectedIndex ? 'yellow' : undefined}>
+                {file}
+              </Text>
+            ))}
+            {fileSuggestions.length > 5 && <Text color="gray">... ({fileSuggestions.length - 5} more)</Text>}
+          </Box>
+        )}
+      </Box>
+
+      {/* Status Bar */}
+      <Box justifyContent="space-between" marginTop={1}>
+        <Text color="gray">{process.cwd()}</Text>
+        <Text color="gray">AI Coding Agent</Text>
+        <Text color="cyan">{currentModel}</Text>
+      </Box>
+    </Box>
+  );
+};

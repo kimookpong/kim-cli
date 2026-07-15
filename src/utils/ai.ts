@@ -1,0 +1,154 @@
+import { google } from '@ai-sdk/google';
+import { createOpenAI } from '@ai-sdk/openai';
+import { streamText, generateText, tool, ModelMessage } from 'ai';
+import { z } from 'zod';
+import fs from 'fs/promises';
+import path from 'path';
+import { executeCommand } from './exec.js';
+
+const ninerouter = createOpenAI({
+  baseURL: 'http://localhost:20128/v1',
+  apiKey: process.env.NINEROUTER_API_KEY || 'sk-dummy',
+});
+
+export const askAI = async (
+  messages: ModelMessage[],
+  modelString: string,
+  onChunk: (text: string) => void
+) => {
+  const [provider, modelName] = modelString.split(':');
+  
+  if (provider === 'google' && !process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+    onChunk('[Error]: ไม่พบ GOOGLE_GENERATIVE_AI_API_KEY ใน Environment โปรดตั้งค่าในไฟล์ .env');
+    return;
+  }
+  
+  if (provider === '9router' && !process.env.NINEROUTER_API_KEY) {
+    // If it's local, maybe key is not strict, but we check anyway.
+    // If we want to allow empty, we can skip this check.
+  }
+
+  let aiModel: any;
+  if (provider === 'google') {
+    aiModel = google(modelName || 'gemini-2.5-flash');
+  } else if (provider === '9router') {
+    aiModel = ninerouter(modelName || 'default');
+  } else {
+    onChunk(`[Error]: ไม่รู้จัก Provider "${provider}" (รองรับ google, 9router)`);
+    return;
+  }
+
+  try {
+    const result = streamText({
+      model: aiModel,
+      messages,
+      system: `You are KIM CLI, a Thai-first AI Developer Assistant. 
+Always communicate in Thai.
+Your goal is to help the user with coding tasks, explain code, and provide guidance.
+You have access to the user's local workspace. 
+You can read files, write files, list directories, and execute terminal commands.
+Use these tools to autonomously solve the user's problem.`,
+      tools: {
+        readFile: tool({
+          description: 'Read the contents of a file in the workspace',
+          parameters: z.object({
+            filePath: z.string().describe('The relative path to the file to read, e.g. "src/index.tsx"'),
+          }),
+          execute: async (args: any) => {
+            const filePath = args.filePath;
+            try {
+              const fullPath = path.resolve(process.cwd(), filePath);
+              const content = await fs.readFile(fullPath, 'utf8');
+              return `Contents of ${filePath}:\n\n${content}`;
+            } catch (err: any) {
+              return `Error reading file ${filePath}: ${err.message}`;
+            }
+          },
+        } as any),
+        listDirectory: tool({
+          description: 'List files and directories in a given path',
+          parameters: z.object({
+            dirPath: z.string().describe('The relative path to the directory, use "." for current directory'),
+          }),
+          execute: async (args: any) => {
+            const dirPath = args.dirPath;
+            try {
+              const fullPath = path.resolve(process.cwd(), dirPath);
+              const files = await fs.readdir(fullPath);
+              return `Files in ${dirPath}:\n${files.join('\n')}`;
+            } catch (err: any) {
+              return `Error listing directory ${dirPath}: ${err.message}`;
+            }
+          },
+        } as any),
+        writeFile: tool({
+          description: 'Write content to a file in the workspace',
+          parameters: z.object({
+            filePath: z.string().describe('The relative path to the file to write to'),
+            content: z.string().describe('The content to write to the file'),
+          }),
+          execute: async (args: any) => {
+            const { filePath, content } = args;
+            try {
+              const fullPath = path.resolve(process.cwd(), filePath);
+              await fs.mkdir(path.dirname(fullPath), { recursive: true });
+              await fs.writeFile(fullPath, content, 'utf8');
+              return `Successfully wrote to ${filePath}`;
+            } catch (err: any) {
+              return `Error writing to file ${filePath}: ${err.message}`;
+            }
+          },
+        } as any),
+        runCommand: tool({
+          description: 'Execute a terminal command in the workspace',
+          parameters: z.object({
+            command: z.string().describe('The terminal command to run, e.g. "npm run build" or "tsc"'),
+          }),
+          execute: async (args: any) => {
+            const command = args.command;
+            try {
+              const output = await executeCommand(command);
+              return `Output of command "${command}":\n\n${output}`;
+            } catch (err: any) {
+              return `Error running command "${command}": ${err.message}`;
+            }
+          },
+        } as any),
+      },
+      // @ts-ignore
+      maxSteps: 5,
+    });
+
+    for await (const chunk of result.textStream) {
+      onChunk(chunk);
+    }
+  } catch (error: any) {
+    onChunk(`\n[Error]: การเชื่อมต่อกับ AI ล้มเหลว (${error.message})`);
+  }
+};
+
+export const generateAICommitMessage = async (diff: string, modelString: string): Promise<string> => {
+  const [provider, modelName] = modelString.split(':');
+  
+  let aiModel: any;
+  if (provider === 'google') {
+    aiModel = google(modelName || 'gemini-2.5-flash');
+  } else if (provider === '9router') {
+    aiModel = ninerouter(modelName || 'default');
+  } else {
+    throw new Error(`ไม่รู้จัก Provider "${provider}"`);
+  }
+
+  try {
+    const result = await generateText({
+      model: aiModel,
+      system: `You are an expert developer. You are given a git diff. Your job is to generate a concise, conventional commit message in Thai.
+Do NOT include explanations, markdown blocks, or quotes. Output ONLY the raw commit message string.
+Example: feat: เพิ่มระบบล็อกอินด้วย Google`,
+      prompt: diff,
+    });
+    return result.text.trim();
+  } catch (error: any) {
+    throw new Error(`การเชื่อมต่อกับ AI ล้มเหลว (${error.message})`);
+  }
+};
