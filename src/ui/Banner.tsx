@@ -11,9 +11,17 @@ type BannerProps = {
 export const Banner: React.FC<BannerProps> = ({ showTips = false, subtitle }) => {
   return (
     <Box flexDirection="column" marginBottom={1}>
-      <Gradient colors={['#FFE55C', '#FFD700', '#DAA520', '#B8860B']}>
-        <BigText text="KIM CLI" font="block" />
-      </Gradient>
+      <Box flexDirection="row" alignItems="center">
+        <Text color="yellow">
+          <BigText text="> " font="block" />
+        </Text>
+        <Text color="red">
+          <BigText text="KIM " font="block" />
+        </Text>
+        <Gradient colors={['gray', 'white', 'green']}>
+          <BigText text="CLI" font="block" />
+        </Gradient>
+      </Box>
 
       {subtitle && (
         <Box flexDirection="column" marginTop={1}>

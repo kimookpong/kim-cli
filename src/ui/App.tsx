@@ -437,7 +437,7 @@ export const App = () => {
   });
 
   return (
-    <Box flexDirection="column" minHeight={20} flexGrow={1}>
+    <Box flexDirection="column" minHeight={20} flexGrow={1} borderStyle="round" borderColor="green" padding={1}>
       {/* Banner */}
       <Banner showTips />
 
@@ -445,19 +445,19 @@ export const App = () => {
       <Box flexDirection="column" flexGrow={1} overflowY="hidden">
         {history.map((msg, index) => (
           <Box key={index} marginBottom={msg.type === 'system' ? 1 : 0}>
-            {msg.type === 'user' && <Text color="gray">{'> '} </Text>}
+            {msg.type === 'user' && <Text color="greenBright">{'> '} </Text>}
             {msg.type === 'ai' && <Text color="#DAA520">✦ </Text>}
-            {msg.type === 'system' && <Text color="gray">⋮ </Text>}
-            <Text color={msg.type === 'system' ? 'gray' : 'white'}>{msg.content}</Text>
+            {msg.type === 'system' && <Text color="green">⋮ </Text>}
+            <Text color={msg.type === 'system' ? 'green' : 'white'}>{msg.content}</Text>
           </Box>
         ))}
         <Box flexGrow={1} />
       </Box>
 
       {/* Input Box */}
-      <Box flexDirection="column" marginTop={1}>
+      <Box flexDirection="column" marginTop={1} paddingTop={1}>
         <Box>
-          <Text color="gray">
+          <Text color="greenBright">
             {isSelectingModel ? 'เลือกโมเดล:' :
              isSelectingScript ? 'เลือก Script:' :
              isSelectingTemplate ? 'เลือก Template:' :
@@ -499,7 +499,7 @@ export const App = () => {
                 }} />
               </Box>
             ) : isProcessing ? (
-              <Text color="gray">กำลังประมวลผล...</Text>
+              <Text color="green">กำลังประมวลผล...</Text>
             ) : (
               <TextInput
                 value={query}
