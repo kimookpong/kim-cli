@@ -127,6 +127,7 @@ export const App = () => {
     }, async (toolName, args) => {
       if (agentMode === 'readonly') return false;
       if (agentMode === 'auto') return true;
+      if (fs.existsSync(path.resolve(process.cwd(), '.kim', '.trusted'))) return true;
       
       return new Promise((resolve) => {
         setPendingPermission({ toolName, args, resolve });
@@ -437,7 +438,7 @@ export const App = () => {
   });
 
   return (
-    <Box flexDirection="column" minHeight={20} flexGrow={1} borderStyle="round" borderColor="green" padding={1}>
+    <Box flexDirection="column" minHeight={20} flexGrow={1} padding={1}>
       {/* Banner */}
       <Banner showTips />
 
@@ -493,8 +494,19 @@ export const App = () => {
             ) : pendingPermission ? (
               <Box flexDirection="column">
                 <Text color="yellow">AI ขอรัน: {pendingPermission.toolName} ({JSON.stringify(pendingPermission.args)})</Text>
-                <SelectInput items={[{label: 'อนุญาต', value: 'yes'}, {label: 'ไม่อนุญาต', value: 'no'}]} onSelect={(item) => {
-                  pendingPermission.resolve(item.value === 'yes');
+                <SelectInput items={[
+                  {label: 'อนุญาต', value: 'yes'}, 
+                  {label: 'อนุญาตและจำไว้ (Always Allow)', value: 'always'},
+                  {label: 'ไม่อนุญาต', value: 'no'}
+                ]} onSelect={(item) => {
+                  if (item.value === 'always') {
+                    const kimDir = path.resolve(process.cwd(), '.kim');
+                    if (!fs.existsSync(kimDir)) fs.mkdirSync(kimDir, { recursive: true });
+                    fs.writeFileSync(path.join(kimDir, '.trusted'), '1', 'utf8');
+                    pendingPermission.resolve(true);
+                  } else {
+                    pendingPermission.resolve(item.value === 'yes');
+                  }
                   setPendingPermission(null);
                 }} />
               </Box>
