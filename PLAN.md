@@ -79,4 +79,18 @@
 
 ---
 
+## ✨ Post-Release Polish
+*เป้าหมาย: ปรับปรุงประสิทธิภาพ, UI, และความเสถียรของ AI Agent*
+
+- [x] **UI & Theme Redesign**
+  - [x] นำกรอบ Terminal ออกเพื่อความสะอาดตา
+  - [x] โลโก้แบบใหม่แยกสี (Gold, Red, Gradient) และโทนสีเขียว
+- [x] **Performance & AI Behavior**
+  - [x] ปรับปรุง System Prompt ให้บังคับ AI เรียกใช้ Tools ทันที ลดปัญหา Hallucination
+  - [x] จัดการปัญหา I/O Blocking โดยปรับ `saveSession` ให้เขียนไฟล์เมื่อจบการประมวลผล
+- [x] **Permission Management**
+  - [x] เพิ่มตัวเลือก `อนุญาตและจำไว้` (Always Allow) เพื่อจำสิทธิ์การรันสำหรับโปรเจกต์ (`.kim/.trusted`)
+
+---
+
 *📝 แก้ไขล่าสุด: July 2026*
