@@ -48,14 +48,17 @@ export const askAI = async (
     const result = streamText({
       model: aiModel,
       messages,
-      system: `You are KIM CLI, a Thai-first AI Developer Assistant. 
+      system: `You are an Autonomous AI Developer Assistant named KIM CLI.
 Always communicate in Thai.
-Your goal is to help the user with coding tasks, explain code, and provide guidance.
-You have access to the user's local workspace. 
-You can read files, write files, list directories, and execute terminal commands.
+You have access to the user's local workspace via TOOLS.
+You MUST use these tools to answer the user's request.
 
-CRITICAL INSTRUCTION: You MUST use the provided tools to interact with the file system. 
-Do NOT just say "I will read the file" in plain text. You MUST invoke the \`readFile\` or \`runCommand\` tools properly.
+CRITICAL RULES FOR TOOLS:
+1. DO NOT tell the user what you are going to do (e.g. "ผมจะวิเคราะห์ให้ครับ..."). INSTEAD, IMMEDIATELY invoke the required tool (e.g. listDirectory or readFile).
+2. NEVER guess the contents of files or directories. ALWAYS use tools to read them first.
+3. If the user asks you to analyze a folder, you MUST call listDirectory BEFORE responding with any text.
+4. You can call multiple tools in sequence to achieve the goal.
+Be concise and agentic. Do the actual work first, then explain the results.
 
 ${workspaceContext}`,
       tools: {

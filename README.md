@@ -60,25 +60,6 @@ kimcli
 2. เมื่อตั้งค่าเสร็จสิ้น คุณสามารถพิมพ์ข้อความภาษาไทยเพื่อสั่งงาน AI ได้เลย
 3. พิมพ์ `/help` เพื่อดูคำสั่งลัด (Slash Commands) ที่รองรับทั้งหมด
 
-## 🛠️ Configuration
-
-KIM CLI ใช้การตั้งค่าผ่านไฟล์ `.env` ภายในโปรเจกต์ของคุณ โดยคุณต้องมี API Key สำหรับเชื่อมต่อกับโมเดล AI (ระบบเริ่มต้นจะใช้การตั้งค่าของ 9router)
-
-หากไม่มีไฟล์ `.env` ระบบจะช่วยสร้างและถาม API Key อัตโนมัติในครั้งแรกที่รัน
-
-**ตัวอย่างไฟล์ `.env`:**
-```env
-NINEROUTER_API_KEY=your_api_key_here
-```
-
-## 🗺️ Roadmap
-
-- [x] Interactive CLI & Thai UI
-- [x] Dev Utility (Git Helper, Scaffold, Task Runner)
-- [x] AI Coding Agent (Auto-editing files)
-- [x] Plugin Marketplace (Custom Plugins)
-- [x] Enterprise Edition (Audit, SSO, Team Workspace)
-
 ## 📄 License
 
 MIT © [kimookpong](https://github.com/kimookpong)
