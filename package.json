@@ -1,7 +1,7 @@
 {
   "name": "@kimookpong/kimcli",
-  "version": "1.1.0",
-  "description": "Thai-first AI Coding CLI (Interactive)",
+  "version": "1.1.1",
+  "description": "Thai-first AI Developer Assistant CLI",
   "main": "dist/index.js",
   "type": "module",
   "bin": {
