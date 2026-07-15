@@ -1,0 +1,34 @@
+[
+  {
+    "type": "user",
+    "content": "อ่านไฟล์ @README.md แล้ววิเคราะห์หน่อย"
+  },
+  {
+    "type": "ai",
+    "content": "ผมจะอ่านไฟล์ README.md ให้ครับ"
+  },
+  {
+    "type": "user",
+    "content": "แล้วยังไงต่อ"
+  },
+  {
+    "type": "ai",
+    "content": "ขอโทษครับ ผมยังไม่ได้อ่านไฟล์เลย ขอเริ่มอ่านไฟล์ README.md จริงๆ นะครับ"
+  },
+  {
+    "type": "user",
+    "content": "/help"
+  },
+  {
+    "type": "system",
+    "content": "คำสั่งทั้งหมด:\n  /help    แสดงความช่วยเหลือ\n  /clear   ล้างหน้าจอ\n  /exit    ออกจากโปรแกรม\n  /read    อ่านไฟล์\n  /search  ค้นหาข้อความ\n  /git     รันคำสั่ง Git\n  /run     รัน npm scripts\n  /new     สร้างโปรเจกต์ใหม่\n  /model   เปลี่ยนโมเดล\n  /doctor  ตรวจสอบระบบ\n  /update  ตรวจสอบอัปเดต\n  /mode    ตั้งค่าโหมดการทำงานของ AI\n  /undo    ยกเลิกการเขียนไฟล์ล่าสุด\n  /history ดู/จัดการประวัติ\n  /memory init สร้าง project.yaml\n  /explain อธิบายโค้ด\n  /refactor จัดการโค้ด\n  /test สร้าง Test\n  /plugin create สร้าง Custom Command"
+  },
+  {
+    "type": "user",
+    "content": "/mode"
+  },
+  {
+    "type": "system",
+    "content": "เปลี่ยนโหมดเป็น: Ask (ถามก่อนลงมือทำ)"
+  }
+]

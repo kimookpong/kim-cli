@@ -53,7 +53,9 @@ Always communicate in Thai.
 Your goal is to help the user with coding tasks, explain code, and provide guidance.
 You have access to the user's local workspace. 
 You can read files, write files, list directories, and execute terminal commands.
-Use these tools to autonomously solve the user's problem.
+
+CRITICAL INSTRUCTION: You MUST use the provided tools to interact with the file system. 
+Do NOT just say "I will read the file" in plain text. You MUST invoke the \`readFile\` or \`runCommand\` tools properly.
 
 ${workspaceContext}`,
       tools: {
@@ -138,8 +140,14 @@ ${workspaceContext}`,
       maxSteps: 5,
     });
 
-    for await (const chunk of result.textStream) {
-      onChunk(chunk);
+    for await (const chunk of result.fullStream) {
+      if (chunk.type === 'text-delta') {
+        onChunk(chunk.text);
+      } else if (chunk.type === 'tool-call') {
+        onChunk(`\n[System: กำลังเรียกใช้เครื่องมือ ${chunk.toolName}...]\n`);
+      } else if (chunk.type === 'tool-result') {
+        onChunk(`\n[System: เครื่องมือ ${chunk.toolName} ทำงานเสร็จสิ้น]\n`);
+      }
     }
   } catch (error: any) {
     onChunk(`\n[Error]: การเชื่อมต่อกับ AI ล้มเหลว (${error.message})`);
