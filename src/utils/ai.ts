@@ -5,6 +5,9 @@ import { z } from 'zod';
 import fs from 'fs/promises';
 import path from 'path';
 import { executeCommand } from './exec.js';
+import { getWorkspaceContext } from './devUtils.js';
+import { backupFile } from './fileManager.js';
+import { logAudit } from './auditLogger.js';
 
 const ninerouter = createOpenAI({
   baseURL: 'http://localhost:20128/v1',
@@ -14,7 +17,8 @@ const ninerouter = createOpenAI({
 export const askAI = async (
   messages: ModelMessage[],
   modelString: string,
-  onChunk: (text: string) => void
+  onChunk: (text: string) => void,
+  onRequestPermission?: (toolName: string, args: any) => Promise<boolean>
 ) => {
   const [provider, modelName] = modelString.split(':');
   
@@ -38,6 +42,8 @@ export const askAI = async (
     return;
   }
 
+  const workspaceContext = await getWorkspaceContext();
+
   try {
     const result = streamText({
       model: aiModel,
@@ -47,7 +53,9 @@ Always communicate in Thai.
 Your goal is to help the user with coding tasks, explain code, and provide guidance.
 You have access to the user's local workspace. 
 You can read files, write files, list directories, and execute terminal commands.
-Use these tools to autonomously solve the user's problem.`,
+Use these tools to autonomously solve the user's problem.
+
+${workspaceContext}`,
       tools: {
         readFile: tool({
           description: 'Read the contents of a file in the workspace',
@@ -88,11 +96,17 @@ Use these tools to autonomously solve the user's problem.`,
             content: z.string().describe('The content to write to the file'),
           }),
           execute: async (args: any) => {
+            if (onRequestPermission) {
+              const allowed = await onRequestPermission('writeFile', args);
+              if (!allowed) return `[User Denied]: ผู้ใช้ไม่อนุญาตให้เขียนไฟล์ ${args.filePath}`;
+            }
             const { filePath, content } = args;
             try {
+              await backupFile(filePath);
               const fullPath = path.resolve(process.cwd(), filePath);
               await fs.mkdir(path.dirname(fullPath), { recursive: true });
               await fs.writeFile(fullPath, content, 'utf8');
+              logAudit('writeFile', { filePath, contentLength: content.length });
               return `Successfully wrote to ${filePath}`;
             } catch (err: any) {
               return `Error writing to file ${filePath}: ${err.message}`;
@@ -105,10 +119,15 @@ Use these tools to autonomously solve the user's problem.`,
             command: z.string().describe('The terminal command to run, e.g. "npm run build" or "tsc"'),
           }),
           execute: async (args: any) => {
+            if (onRequestPermission) {
+              const allowed = await onRequestPermission('runCommand', args);
+              if (!allowed) return `[User Denied]: ผู้ใช้ไม่อนุญาตให้รันคำสั่ง ${args.command}`;
+            }
             const command = args.command;
             try {
               const output = await executeCommand(command);
-              return `Output of command "${command}":\n\n${output}`;
+              logAudit('runCommand', { command });
+              return `Command output:\n${output}`;
             } catch (err: any) {
               return `Error running command "${command}": ${err.message}`;
             }

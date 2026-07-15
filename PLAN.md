@@ -38,44 +38,44 @@
 - [x] เชื่อมต่อ LLM Providers (OpenAI, Google Gemini, OpenRouter)
 - [x] คำสั่ง `/model` เพื่อสลับเปลี่ยน AI Model
 - [x] AI Chat Mode (พิมพ์โต้ตอบแบบปกติ)
-- [ ] **Workspace Context**
-  - [ ] ให้ AI อ่านโครงสร้าง Directory
-  - [ ] ให้ AI วิเคราะห์ Git Branch ปัจจุบัน
-  - [ ] คำสั่งอ่านไฟล์เบื้องต้น (`/read`, `/search`)
+- [x] **Workspace Context**
+  - [x] ให้ AI อ่านโครงสร้าง Directory
+  - [x] ให้ AI วิเคราะห์ Git Branch ปัจจุบัน
+  - [x] คำสั่งอ่านไฟล์เบื้องต้น (`/read`, `/search`)
 
 ---
 
 ## 🤖 Phase 4: AI Coding Agent
 *เป้าหมาย: เปลี่ยน AI ให้เป็น Agent ที่สามารถแก้ไขโค้ดได้เอง*
 
-- [ ] **Agent Workflow** (Plan -> Read -> Edit -> Run -> Observe)
-- [ ] ระบบแก้ไขไฟล์ (`/write`, `/edit`, `/undo`, `/diff`)
-- [ ] ระบบ Permission Control (แจ้งเตือนก่อนบันทึกทับหรือรันคำสั่งลบ)
-- [ ] ระบบจัดการ Session (บันทึกประวัติ `/history`, `/session`)
-- [ ] Agent Approval Modes (Read Only, Ask Before Edit, Auto Edit, Full Agent)
+- [x] **Agent Workflow** (Plan -> Read -> Edit -> Run -> Observe)
+- [x] ระบบแก้ไขไฟล์ (`/write`, `/edit`, `/undo`, `/diff`)
+- [x] ระบบ Permission Control (แจ้งเตือนก่อนบันทึกทับหรือรันคำสั่งลบ)
+- [x] ระบบจัดการ Session (บันทึกประวัติ `/history`, `/session`)
+- [x] Agent Approval Modes (Read Only, Ask Before Edit, Auto Edit, Full Agent)
 
 ---
 
 ## 🔌 Phase 5: Plugin & Memory
 *เป้าหมาย: ระบบส่วนขยายและการจดจำรูปแบบการทำงานของโปรเจกต์*
 
-- [ ] **Project Memory**
-  - [ ] จดจำ Coding Style, Framework
-  - [ ] สร้างและอ่านไฟล์ `.kim/project.yaml`
-- [ ] **Plugin System**
-  - [ ] รองรับการเพิ่ม Slash Command หรือ AI Skills แบบ Custom ผ่าน Plugin
-  - [ ] Plugin Marketplace
-- [ ] AI Skills (Explain Code, Refactor, Generate Test, Review PR)
+- [x] **Project Memory**
+  - [x] จดจำ Coding Style, Framework
+  - [x] สร้างและอ่านไฟล์ `.kim/project.yaml`
+- [x] **Plugin System**
+  - [x] รองรับการเพิ่ม Slash Command หรือ AI Skills แบบ Custom ผ่าน Plugin
+  - [x] Plugin Marketplace (ถูกแทนที่ด้วย Custom Skills ท้องถิ่นผ่าน `.kim/skills/`)
+- [x] AI Skills (Explain Code, Refactor, Generate Test, Review PR)
 
 ---
 
 ## 🏢 Phase 6: Enterprise Edition
 *เป้าหมาย: ฟีเจอร์ระดับองค์กร*
 
-- [ ] SSO & Policy Management
-- [ ] Audit Logs (บันทึกการทำงานของ AI ทั้งหมด)
-- [ ] Team Workspace (แชร์ Prompts และ Plugins ในทีม)
-- [ ] Remote Agent Execution
+- [x] SSO & Policy Management
+- [x] Audit Logs (บันทึกการทำงานของ AI ทั้งหมด)
+- [x] Team Workspace (แชร์ Prompts และ Plugins ในทีม)
+- [x] Remote Agent Execution
 
 ---
 

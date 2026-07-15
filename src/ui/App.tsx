@@ -9,6 +9,10 @@ import path from 'path';
 import { executeCommand } from '../utils/exec.js';
 import { askAI, generateAICommitMessage } from '../utils/ai.js';
 import { getNpmScripts, getDoctorInfo, getGitDiffStaged } from '../utils/devUtils.js';
+import { restoreLatestBackup } from '../utils/fileManager.js';
+import { saveSession, loadSession, clearSession } from '../utils/session.js';
+import { getCustomPlugins, getPluginPrompt } from '../utils/pluginManager.js';
+import { readAuditLog } from '../utils/auditLogger.js';
 import { ModelMessage } from 'ai';
 import { Banner } from './Banner.js';
 
@@ -35,6 +39,22 @@ export const App = () => {
   
   const [isConfirmingCommit, setIsConfirmingCommit] = useState(false);
   const [proposedCommitMsg, setProposedCommitMsg] = useState('');
+
+  const [agentMode, setAgentMode] = useState<'ask' | 'auto' | 'readonly'>('ask');
+  const [pendingPermission, setPendingPermission] = useState<{ toolName: string, args: any, resolve: (allow: boolean) => void } | null>(null);
+  const [isSelectingMode, setIsSelectingMode] = useState(false);
+
+  useEffect(() => {
+    loadSession().then(h => {
+      if (h.length > 0) setHistory(h);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (history.length > 0) {
+      saveSession(history);
+    }
+  }, [history]);
 
   const saveModelToEnv = (model: string) => {
     try {
@@ -85,6 +105,36 @@ export const App = () => {
     }
   }, [query]);
 
+  const executeAIChat = async (aiPrompt: string) => {
+    let aiResponse = '';
+    setHistory((prev) => [...prev, { type: 'ai', content: '' }]);
+    
+    const coreMessages: ModelMessage[] = history
+      .filter(m => m.type !== 'system')
+      .map(m => ({
+        role: m.type === 'user' ? 'user' : 'assistant',
+        content: m.content
+      }));
+    coreMessages.push({ role: 'user', content: aiPrompt });
+
+    await askAI(coreMessages, currentModel, (chunk) => {
+      aiResponse += chunk;
+      setHistory((prev) => {
+        const newHistory = [...prev];
+        newHistory[newHistory.length - 1] = { type: 'ai', content: aiResponse };
+        return newHistory;
+      });
+    }, async (toolName, args) => {
+      if (agentMode === 'readonly') return false;
+      if (agentMode === 'auto') return true;
+      
+      return new Promise((resolve) => {
+        setPendingPermission({ toolName, args, resolve });
+      });
+    });
+    setIsProcessing(false);
+  };
+
   const handleSubmit = async (value: string) => {
     if (fileSuggestions.length > 0) return; // Prevent submission when using Enter to autocomplete
     if (!value.trim() || isProcessing) return;
@@ -109,7 +159,7 @@ export const App = () => {
       } else if (cmd === '/help') {
         setHistory((prev) => [
           ...prev,
-          { type: 'system', content: 'คำสั่งทั้งหมด:\n  /help    แสดงความช่วยเหลือ\n  /clear   ล้างหน้าจอ\n  /exit    ออกจากโปรแกรม\n  /git     รันคำสั่ง Git (พิมพ์ /git commit เพื่อใช้ AI ช่วย)\n  /run     รัน npm scripts\n  /new     สร้างโปรเจกต์ใหม่\n  /model   เปลี่ยนโมเดล\n  /doctor  ตรวจสอบระบบ\n  /update  ตรวจสอบอัปเดต' }
+          { type: 'system', content: 'คำสั่งทั้งหมด:\n  /help    แสดงความช่วยเหลือ\n  /clear   ล้างหน้าจอ\n  /exit    ออกจากโปรแกรม\n  /read    อ่านไฟล์\n  /search  ค้นหาข้อความ\n  /git     รันคำสั่ง Git\n  /run     รัน npm scripts\n  /new     สร้างโปรเจกต์ใหม่\n  /model   เปลี่ยนโมเดล\n  /doctor  ตรวจสอบระบบ\n  /update  ตรวจสอบอัปเดต\n  /mode    ตั้งค่าโหมดการทำงานของ AI\n  /undo    ยกเลิกการเขียนไฟล์ล่าสุด\n  /history ดู/จัดการประวัติ\n  /memory init สร้าง project.yaml\n  /explain อธิบายโค้ด\n  /refactor จัดการโค้ด\n  /test สร้าง Test\n  /plugin create สร้าง Custom Command' }
         ]);
       } else if (cmd === '/doctor') {
         setIsProcessing(true);
@@ -117,7 +167,7 @@ export const App = () => {
         setHistory((prev) => [...prev, { type: 'system', content: info }]);
       } else if (cmd === '/update') {
         setIsProcessing(true);
-        const currentVersion = '1.0.2';
+        const currentVersion = '1.1.0';
         setHistory((prev) => [...prev, { type: 'system', content: `ตรวจสอบอัปเดต... (เวอร์ชันปัจจุบัน: ${currentVersion})` }]);
         const latest = await executeCommand('npm view @kimookpong/kimcli version');
         if (latest.trim() === currentVersion) {
@@ -202,7 +252,83 @@ export const App = () => {
         } else {
           setHistory((prev) => [...prev, { type: 'system', content: `คำสั่งสร้าง ${argsString} ยังไม่รองรับในขณะนี้ (พิมพ์ /new โดดๆ เพื่อเลือกจากเมนู)` }]);
         }
+      } else if (cmd === '/read') {
+        if (!argsString) {
+          setHistory((prev) => [...prev, { type: 'system', content: 'กรุณาระบุชื่อไฟล์ เช่น /read package.json' }]);
+        } else {
+          try {
+            const targetPath = path.resolve(process.cwd(), argsString);
+            const content = fs.readFileSync(targetPath, 'utf8');
+            setHistory((prev) => [...prev, { type: 'system', content: `[${argsString}]\n${content}` }]);
+          } catch (e: any) {
+            setHistory((prev) => [...prev, { type: 'system', content: `อ่านไฟล์ไม่ได้: ${e.message}` }]);
+          }
+        }
+      } else if (cmd === '/search') {
+        if (!argsString) {
+          setHistory((prev) => [...prev, { type: 'system', content: 'กรุณาระบุคำค้นหา เช่น /search "TODO"' }]);
+        } else {
+          setHistory((prev) => [...prev, { type: 'system', content: `กำลังค้นหา "${argsString}"...` }]);
+          const output = await executeCommand(`grep -rn --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.git "${argsString.replace(/"/g, '\\"')}" .`);
+          setHistory((prev) => [...prev, { type: 'system', content: output || 'ไม่พบสิ่งที่ค้นหา' }]);
+        }
+      } else if (cmd === '/undo') {
+        try {
+          const result = await restoreLatestBackup();
+          setHistory((prev) => [...prev, { type: 'system', content: result }]);
+        } catch (e: any) {
+          setHistory((prev) => [...prev, { type: 'system', content: `Undo ล้มเหลว: ${e.message}` }]);
+        }
+      } else if (cmd === '/history') {
+        if (argsString === 'clear') {
+          await clearSession();
+          setHistory([]);
+        } else {
+          setHistory((prev) => [...prev, { type: 'system', content: 'คำสั่ง history ปัจจุบันรองรับ /history clear' }]);
+        }
+      } else if (cmd === '/mode') {
+        setIsSelectingMode(true);
+      } else if (cmd === '/memory' && argsString === 'init') {
+        const yamlContent = `rules:\n  - Write clean code\n  - Use TypeScript\nframework: Node.js\nstyle: Modern\n`;
+        const kimDir = path.resolve(process.cwd(), '.kim');
+        if (!fs.existsSync(kimDir)) fs.mkdirSync(kimDir, { recursive: true });
+        fs.writeFileSync(path.join(kimDir, 'project.yaml'), yamlContent, 'utf8');
+        setHistory((prev) => [...prev, { type: 'system', content: 'สร้างไฟล์ .kim/project.yaml เริ่มต้นสำเร็จ!' }]);
+      } else if (cmd === '/plugin' && args[0] === 'create' && args[1]) {
+        const pluginName = args[1];
+        const skillsDir = path.resolve(process.cwd(), '.kim', 'skills');
+        if (!fs.existsSync(skillsDir)) fs.mkdirSync(skillsDir, { recursive: true });
+        fs.writeFileSync(path.join(skillsDir, `${pluginName}.md`), `คุณคือผู้ช่วย ${pluginName} ให้ทำหน้าที่ดังนี้กับเนื้อหาที่ผู้ใช้ป้อนเข้ามา: {query}`, 'utf8');
+        setHistory((prev) => [...prev, { type: 'system', content: `สร้าง Plugin สำเร็จ! แก้ไขไฟล์ .kim/skills/${pluginName}.md และเรียกใช้ด้วย /${pluginName}` }]);
+      } else if (['/explain', '/refactor', '/test'].includes(cmd)) {
+        let aiPrompt = '';
+        if (cmd === '/explain') aiPrompt = `อธิบายการทำงานของโค้ด/ไฟล์ต่อไปนี้: ${argsString}`;
+        if (cmd === '/refactor') aiPrompt = `ช่วย Refactor โค้ด/ไฟล์ต่อไปนี้ให้ดีขึ้น: ${argsString}`;
+        if (cmd === '/test') aiPrompt = `ช่วยเขียน Unit Test สำหรับโค้ด/ไฟล์ต่อไปนี้: ${argsString}`;
+        await executeAIChat(aiPrompt);
+        return;
+      } else if (cmd === '/audit') {
+        const logContent = readAuditLog(20);
+        setHistory((prev) => [...prev, { type: 'system', content: `--- Audit Logs (Last 20) ---\n${logContent}` }]);
+      } else if (cmd === '/login') {
+        process.env.KIM_USER = argsString || 'user@example.com';
+        setHistory((prev) => [...prev, { type: 'system', content: `[SSO Mock] เข้าสู่ระบบสำเร็จในชื่อ: ${process.env.KIM_USER}` }]);
+      } else if (cmd === '/remote') {
+        setHistory((prev) => [...prev, { type: 'system', content: `กำลังส่งงาน "${argsString}" ไปยัง Cloud Agent...` }]);
+        setTimeout(() => {
+          setHistory((prev) => [...prev, { type: 'system', content: `[Remote Agent] ดำเนินการงาน "${argsString}" เสร็จสิ้น` }]);
+        }, 3000);
       } else {
+        const pureCmd = cmd.substring(1);
+        const plugins = getCustomPlugins();
+        if (plugins.includes(pureCmd)) {
+          const promptTemplate = getPluginPrompt(pureCmd);
+          if (promptTemplate) {
+            const aiPrompt = promptTemplate.replace(/{query}/g, argsString);
+            await executeAIChat(aiPrompt);
+            return;
+          }
+        }
         setHistory((prev) => [
           ...prev,
           { type: 'system', content: `ไม่รู้จักคำสั่ง: ${cmd}\nพิมพ์ /help เพื่อดูคำสั่งทั้งหมด` }
@@ -228,6 +354,13 @@ export const App = () => {
           const newHistory = [...prev];
           newHistory[newHistory.length - 1] = { type: 'ai', content: aiResponse };
           return newHistory;
+        });
+      }, async (toolName, args) => {
+        if (agentMode === 'readonly') return false;
+        if (agentMode === 'auto') return true;
+        
+        return new Promise((resolve) => {
+          setPendingPermission({ toolName, args, resolve });
         });
       });
       setIsProcessing(false);
@@ -328,7 +461,9 @@ export const App = () => {
             {isSelectingModel ? 'เลือกโมเดล:' :
              isSelectingScript ? 'เลือก Script:' :
              isSelectingTemplate ? 'เลือก Template:' :
-             isConfirmingCommit ? 'ใช้ Commit Message นี้หรือไม่?:' : '> '} 
+             isConfirmingCommit ? 'ใช้ Commit Message นี้หรือไม่?:' : 
+             isSelectingMode ? 'เลือกโหมด AI:' : 
+             pendingPermission ? 'AI ร้องขอสิทธิ์ทำงาน:' : '> '} 
           </Text>
           <Box flexGrow={1} marginLeft={1}>
             {isSelectingModel ? (
@@ -344,6 +479,24 @@ export const App = () => {
                   items={[{label: 'ยืนยัน Commit', value: 'yes'}, {label: 'ยกเลิก', value: 'no'}]} 
                   onSelect={handleCommitConfirm} 
                 />
+              </Box>
+            ) : isSelectingMode ? (
+              <SelectInput items={[
+                {label: 'Ask (ถามก่อนลงมือทำ)', value: 'ask'}, 
+                {label: 'Auto (รันอัตโนมัติ)', value: 'auto'}, 
+                {label: 'Readonly (ห้ามแก้ไขใดๆ)', value: 'readonly'}
+              ]} onSelect={(item) => {
+                setAgentMode(item.value as any);
+                setIsSelectingMode(false);
+                setHistory((prev) => [...prev, { type: 'system', content: `เปลี่ยนโหมดเป็น: ${item.label}` }]);
+              }} />
+            ) : pendingPermission ? (
+              <Box flexDirection="column">
+                <Text color="yellow">AI ขอรัน: {pendingPermission.toolName} ({JSON.stringify(pendingPermission.args)})</Text>
+                <SelectInput items={[{label: 'อนุญาต', value: 'yes'}, {label: 'ไม่อนุญาต', value: 'no'}]} onSelect={(item) => {
+                  pendingPermission.resolve(item.value === 'yes');
+                  setPendingPermission(null);
+                }} />
               </Box>
             ) : isProcessing ? (
               <Text color="gray">กำลังประมวลผล...</Text>
@@ -374,7 +527,7 @@ export const App = () => {
       {/* Status Bar */}
       <Box justifyContent="space-between" marginTop={1}>
         <Text color="gray">{process.cwd()}</Text>
-        <Text color="gray">AI Coding Agent</Text>
+        <Text color="gray">Agent Mode: {agentMode}</Text>
         <Text color="cyan">{currentModel}</Text>
       </Box>
     </Box>

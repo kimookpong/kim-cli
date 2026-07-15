@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import yaml from 'yaml';
 import { executeCommand } from './exec.js';
 
 export const getNpmScripts = (): Record<string, string> => {
@@ -44,4 +45,45 @@ export const getGitDiffStaged = async (): Promise<string> => {
     return ''; // either not a git repo or no staged changes error
   }
   return output;
+};
+
+export const getWorkspaceContext = async (): Promise<string> => {
+  const cwd = process.cwd();
+  let dirContext = '';
+  try {
+    const files = fs.readdirSync(cwd).slice(0, 50);
+    dirContext = files.join(', ');
+  } catch {
+    dirContext = 'Unable to read directory';
+  }
+
+  let gitContext = '';
+  const gitStatus = await executeCommand('git status -s -b');
+  if (!gitStatus.startsWith('[Error]')) {
+    gitContext = gitStatus;
+  } else {
+    gitContext = 'Not a git repository';
+  }
+
+  let projectMemory = '';
+  const projectYamlPath = path.resolve(cwd, '.kim', 'project.yaml');
+  if (fs.existsSync(projectYamlPath)) {
+    try {
+      const content = fs.readFileSync(projectYamlPath, 'utf8');
+      const parsed = yaml.parse(content);
+      projectMemory = `\nProject Memory (Guidelines & Settings):\n${JSON.stringify(parsed, null, 2)}`;
+    } catch {
+      projectMemory = '\nProject Memory: [Error parsing .kim/project.yaml]';
+    }
+  }
+
+  return `
+--- Workspace Context ---
+Current Working Directory: ${cwd}
+Top-level Files: ${dirContext}
+
+Git Status:
+${gitContext}${projectMemory}
+-------------------------
+`.trim();
 };

@@ -1,8 +1,8 @@
 Software Requirements Specification (SRS)
 KIM CLI (Thai-first AI Developer CLI)
 
-Version: 1.0
-Document Status: Draft
+Version: 1.1
+Document Status: Released
 มาตรฐานอ้างอิง: IEEE 29148 Software Requirement Specification
 
 1. บทนำ (Introduction)
@@ -460,6 +460,15 @@ Command	Description
 /undo	ย้อนกลับการแก้ไข
 /search	ค้นหาไฟล์หรือข้อความ
 /session	จัดการ Session
+/audit	เรียกดูประวัติการทำงานของ AI (Audit Logs)
+/login	จำลองการเข้าสู่ระบบแบบ SSO (Enterprise)
+/remote	จำลองการประมวลผลผ่าน Cloud Agent (Enterprise)
+/memory	จัดการหน่วยความจำโปรเจกต์ (เช่น /memory init)
+/mode	สลับโหมดการทำงาน (Ask, Auto, Readonly)
+/plugin	จัดการ Plugin (เช่น /plugin create)
+/explain	อธิบายการทำงานของโค้ด
+/refactor	ปรับปรุงโค้ด
+/test	สร้าง Unit Test
 6. User Flow
 kimcli
 

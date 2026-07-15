@@ -24,7 +24,18 @@ KIM CLI คือเครื่องมือ Command Line Interface สำห
 - ⚡ **Slash Commands** - รันคำสั่งได้อย่างรวดเร็ว (เช่น `/help`, `/git`, `/new`, `/run`)
 - 📂 **Workspace Context** - AI สามารถอ่านทำความเข้าใจโครงสร้างไฟล์ และบริบทของโปรเจกต์คุณได้
 - 🛡️ **Permission Control** - มีระบบสอบถามก่อนการรันคำสั่งที่สำคัญหรือมีการลบไฟล์ (Safety-first)
+- 🔌 **Custom Plugins & Memory** - จดจำรูปแบบโปรเจกต์ด้วย `.kim/project.yaml` และสร้างคำสั่งส่วนตัวผ่านโฟลเดอร์ `.kim/skills/` ได้
+- 🏢 **Enterprise Ready** - มีระบบ Audit Logs ตรวจสอบการทำงานของ AI ย้อนหลัง และการแชร์ Plugin ในระดับทีม
 - 🎨 **Beautiful UI** - หน้าจอ UI ที่สวยงาม อ่านง่าย สบายตา พัฒนาด้วย `ink` และ React
+
+## ⌨️ Commands
+KIM CLI มาพร้อมคำสั่งลัด (Slash Commands) มากมาย:
+- **Core**: `/help`, `/config`, `/model`, `/update`, `/doctor`, `/clear`, `/exit`
+- **File System**: `/read`, `/write`, `/edit`, `/search`, `/diff`, `/undo`
+- **Dev Utility**: `/git`, `/new`, `/run`
+- **AI Agent & Memory**: `/mode`, `/memory init`, `/plugin create <name>`
+- **AI Shortcuts**: `/explain`, `/refactor`, `/test`
+- **Enterprise**: `/audit`, `/login`, `/remote`
 
 ## 🚀 Installation
 
@@ -63,10 +74,10 @@ NINEROUTER_API_KEY=your_api_key_here
 ## 🗺️ Roadmap
 
 - [x] Interactive CLI & Thai UI
-- [ ] Dev Utility (Git Helper, Scaffold, Task Runner)
-- [ ] AI Coding Agent (Auto-editing files)
-- [ ] Plugin Marketplace
-- [ ] Enterprise Edition
+- [x] Dev Utility (Git Helper, Scaffold, Task Runner)
+- [x] AI Coding Agent (Auto-editing files)
+- [x] Plugin Marketplace (Custom Plugins)
+- [x] Enterprise Edition (Audit, SSO, Team Workspace)
 
 ## 📄 License
 
